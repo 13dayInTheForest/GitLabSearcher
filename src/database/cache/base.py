@@ -23,6 +23,10 @@ class ICacheRepository(ABC):
         pass
 
     @abstractmethod
+    def search_by_id(self, project_id: str | int) -> tuple | None:
+        pass
+
+    @abstractmethod
     def delete_by_key(self, key: str) -> None:
         pass
 

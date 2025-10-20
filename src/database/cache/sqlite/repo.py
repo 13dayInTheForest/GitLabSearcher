@@ -1,29 +1,27 @@
 import sqlite3
-import pathlib
 from contextlib import contextmanager
+import os
 
 from src.database.cache.base import ICacheRepository
 
-
-@contextmanager
-def _get_connect(db: str) -> sqlite3.Cursor:
-    """ Connection generator """
-    connection = sqlite3.connect(db)
-    conn = connection.cursor()
-    try:
-        yield conn
-        connection.commit()
-    finally:
-        connection.close()
+db_path = os.path.dirname(os.path.abspath(__file__))
 
 
 class SQLiteRepository(ICacheRepository):
     def __init__(self):
-        self.db = f'{
-            pathlib.Path(__file__).resolve().parents[1]
-        }/cache.db'
-        print(self.db)
+        self.db = db_path + r'\cache.db'
         self.__db_init()
+
+    @contextmanager
+    def __get_connect(self) -> sqlite3.Cursor:
+        """ Connection generator """
+        connection = sqlite3.connect(self.db)
+        conn = connection.cursor()
+        try:
+            yield conn
+            connection.commit()
+        finally:
+            connection.close()
 
     def __db_init(self) -> None:
         """ Check database to existing and return cursor"""
@@ -33,44 +31,51 @@ class SQLiteRepository(ICacheRepository):
         conn.execute("""
             CREATE TABLE IF NOT EXISTS cache (
                 key TEXT NOT NULL,
-                data TEXT NOT NULL,
                 last_update DATETIME,
+                data TEXT NOT NULL,
                 insert_date DATETIME DEFAULT (datetime('now', '+5 hours')) 
             )""")
 
     def check_by_key(self, key: str) -> tuple | None:
-        with _get_connect(self.db) as conn:
+        with self.__get_connect() as conn:
             return conn.execute(f"""
                 SELECT last_update
                 FROM cache
                 WHERE key = '{key}'
             """).fetchone()
 
-    def set_data(self, key: str, data: str, date: str) -> None:
-        with _get_connect(self.db) as conn:
+    def set_data(self, key: str, date: str, data: str) -> None:
+        with self.__get_connect() as conn:
             conn.execute(f"""
-                INSERT INTO cache (key, data, last_update)
+                INSERT INTO cache (key, last_update, data)
                 VALUES (?, ?, ?)
-            """, (key, data, date))
+            """, (key, date, data))
 
     def search_text(self, pattern: str) -> list[tuple] | None:
-        with _get_connect(self.db) as conn:
+        with self.__get_connect() as conn:
             return conn.execute(f"""
-                SELECT key, data
+                SELECT key, last_update, data
                 FROM cache
                 WHERE data LIKE '{pattern}'
             """).fetchall()
 
     def search_in_keys(self, pattern: str) -> list[tuple] | None:
-        with _get_connect(self.db) as conn:
+        with self.__get_connect() as conn:
             return conn.execute(f"""
-                SELECT key, data, last_update
+                SELECT key, last_update, data
                 FROM cache
                 WHERE key LIKE '{pattern}'
             """).fetchall()
 
-    def update_by_key(self, key: str, data: str, date: str) -> None:
-        with _get_connect(self.db) as conn:
+    def search_by_id(self, project_id: str | int) -> tuple | None:
+        result = self.search_in_keys(f'{project_id}$%')
+        print(project_id)
+        if result:
+            return result[0]
+        return None
+
+    def update_by_key(self, key: str, date: str, data: str) -> None:
+        with self.__get_connect() as conn:
             conn.execute("""
                 UPDATE cache
                 SET 
@@ -80,7 +85,7 @@ class SQLiteRepository(ICacheRepository):
             """, (data, date, key))
 
     def delete_by_key(self, key: str) -> None:
-        with _get_connect(self.db) as conn:
+        with self.__get_connect() as conn:
             conn.execute("""
                 DELETE FROM cache
                 WHERE key = (?)
@@ -91,16 +96,16 @@ if __name__ == '__main__':
     cache = SQLiteRepository()
     cache.set_data(
         '123$dev$project_1/utils/main.py',
-        'MOCK TEXT FOR EXAMPLE',
-        '2025-10-15 00:22:43'
+        '2025-10-15 00:22:43',
+        'MOCK TEXT FOR EXAMPLE'
     )
     print(cache.check_by_key('123$dev$project_1/utils/main.py'))
     print(cache.search_text('MOCK_T%'))
     cache.update_by_key(
         '123$dev$project_1/utils/main.py',
-        'CHANGED TEXT',
-        '2025-10-17 00:00:43'
+        '2025-10-17 00:00:43',
+        'CHANGED TEXT'
     )
     print(cache.search_text('%CHANGED%'))
-    print(cache.search_in_keys('123$%'))
+    print(cache.search_by_id('124'))
     cache.delete_by_key('123$dev$project_1/utils/main.py')
