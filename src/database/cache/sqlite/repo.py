@@ -38,11 +38,12 @@ class SQLiteRepository(ICacheRepository):
 
     def check_by_key(self, key: str) -> tuple | None:
         with self.__get_connect() as conn:
-            return conn.execute(f"""
+            result = conn.execute(f"""
                 SELECT last_update
                 FROM cache
                 WHERE key = '{key}'
             """).fetchone()
+        return result if result else None
 
     def set_data(self, key: str, date: str, data: str) -> None:
         with self.__get_connect() as conn:
@@ -53,26 +54,25 @@ class SQLiteRepository(ICacheRepository):
 
     def search_text(self, pattern: str) -> list[tuple] | None:
         with self.__get_connect() as conn:
-            return conn.execute(f"""
+            result = conn.execute(f"""
                 SELECT key, last_update, data
                 FROM cache
                 WHERE data LIKE '{pattern}'
             """).fetchall()
+        return result if result else None
 
     def search_in_keys(self, pattern: str) -> list[tuple] | None:
         with self.__get_connect() as conn:
-            return conn.execute(f"""
+            result = conn.execute(f"""
                 SELECT key, last_update, data
                 FROM cache
                 WHERE key LIKE '{pattern}'
             """).fetchall()
+        return result if result else None
 
-    def search_by_id(self, project_id: str | int) -> tuple | None:
+    def search_by_project_id(self, project_id: str | int) -> tuple | None:
         result = self.search_in_keys(f'{project_id}$%')
-        print(project_id)
-        if result:
-            return result[0]
-        return None
+        return result[0] if result is not None else None
 
     def update_by_key(self, key: str, date: str, data: str) -> None:
         with self.__get_connect() as conn:
@@ -107,5 +107,5 @@ if __name__ == '__main__':
         'CHANGED TEXT'
     )
     print(cache.search_text('%CHANGED%'))
-    print(cache.search_by_id('124'))
+    print(cache.search_by_project_id('124'))
     cache.delete_by_key('123$dev$project_1/utils/main.py')

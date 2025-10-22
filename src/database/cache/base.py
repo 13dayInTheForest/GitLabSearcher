@@ -23,7 +23,7 @@ class ICacheRepository(ABC):
         pass
 
     @abstractmethod
-    def search_by_id(self, project_id: str | int) -> tuple | None:
+    def search_by_project_id(self, project_id: str | int) -> tuple | None:
         pass
 
     @abstractmethod

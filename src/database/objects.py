@@ -4,6 +4,9 @@ from datetime import datetime
 
 @dataclass
 class FileDTO:
+    """ Entity to transfer data between layers"""
+    # key = project_id + branch + file_path
+    # 234$dev$test_project/folder/main.py
     key: str
     last_update: str
     data: str = ''
@@ -29,6 +32,12 @@ class FileDTO:
         except Exception as e:
             raise Exception(f'Cache Key Error:\n{e}')
 
+    def __repr__(self):
+        return (f'< File '
+                f'{self.absolute_path} - '
+                f'{self.project_id} - '
+                f'{self.branch} - '
+                f'{self.last_update} >')
 
 
 
